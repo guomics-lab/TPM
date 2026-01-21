@@ -1,0 +1,88 @@
+
+
+info1 <- openxlsx::read.xlsx("data/TPM_independent_sample_info_20241121_ZS_add.xlsx",sheet = 1)
+info2 <- openxlsx::read.xlsx("data/TPM_independent_sample_info_20241121_ZS_add.xlsx",sheet = 3)
+
+
+library(pROC)
+zs_data1 <- read.csv("data/TPM_independent_ZS_test_20241121.csv",row.names = 1)
+
+zs_data1$Bethesda <- info1$Bethesda[match(rownames(zs_data1),gsub("-","_",info1$Batch_ID))]
+zs_data1$Bethesda[is.na(zs_data1$Bethesda)] <- info2$Cytopathology[match(rownames(zs_data1)[is.na(zs_data1$Bethesda)],gsub("-","_",info2$Sample_ID))]
+
+
+zs_data1$Gender <- gsub("F",0,zs_data1$Gender)
+zs_data1$Gender <- gsub("M",1,zs_data1$Gender)
+zs_data1$Gender <- as.numeric(zs_data1$Gender)
+
+zs_data1$label <- gsub("B_F",0,zs_data1$label)
+# zs_data1$label <- gsub("B_Ⅱ",0,zs_data1$label)
+# zs_data1$label <- gsub("B",0,zs_data1$label)
+zs_data1$label <- gsub("M",1,zs_data1$label)
+
+zs_data2 <- zs_data1
+
+zs_data1 <- zs_data1[,c("IYLYTLNDNAR","LFDQAFGLPR","LQDAEIAR","Age","Gender","BRAF","label")]
+braf_result_function <- function(data1,filename1){
+  
+  library(pROC)
+  rocobj1<- roc(data1$label,data1$BRAF)
+  tmp.auc <- auc(rocobj1) #0.896
+  tmp.table <- as.data.frame(table(data1[,c("label","BRAF")]))
+  
+  tmp.matrix <- table(data1[,c("label","BRAF")])
+  
+  write.csv(tmp.matrix,paste0(filename1,"_BRAF_matrix.csv"))
+  
+  tmp.specificty <- (tmp.table[tmp.table$label==0&tmp.table$BRAF==0,]$Freq)/sum(tmp.table[tmp.table$label==0,]$Freq)
+  tmp.sensitivity <- (tmp.table[tmp.table$label==1&tmp.table$BRAF==1,]$Freq)/sum(tmp.table[tmp.table$label==1,]$Freq)
+  tmp.ACC <- sum(tmp.table[tmp.table$label==1&tmp.table$BRAF==1,]$Freq,tmp.table[tmp.table$label==0&tmp.table$BRAF==0,]$Freq)/sum(tmp.table$Freq)
+  
+  tmp.NPV <-  (tmp.table[tmp.table$label==0&tmp.table$BRAF==0,]$Freq)/sum(tmp.table[tmp.table$BRAF==0,]$Freq)
+  tmp.PPV <- (tmp.table[tmp.table$label==1&tmp.table$BRAF==1,]$Freq)/sum(tmp.table[tmp.table$BRAF==1,]$Freq)
+  
+  tmp.result <- paste0(" sensitivity: ",tmp.sensitivity,"\n",
+                       " specificity: ",tmp.specificty,"\n",
+                       " ACC: ",tmp.ACC,"\n",
+                       " AUC: ",tmp.auc,"\n",
+                       " NPV: ",tmp.NPV,"\n",
+                       " PPV: ",tmp.PPV)
+  
+  write.csv(tmp.result,paste0(filename1,"_BRAF_result.csv"))
+  
+  test_1 <- reportROC::reportROC(gold=as.numeric(data1$label),predictor.binary=as.numeric(data1$BRAF))
+  test_1 <- test_1[,grep("ACC|SEN|SPE|PPV|NPV",colnames(test_1))]
+  write.csv(test_1,paste0(filename1,"_0.95CI_BRAF.csv"))
+
+  
+}
+
+dir.create("TPM_independent_ZS/")
+
+braf_result_function(data1 = zs_data1,filename1 = "TPM_independent_ZS/TPM_independent_ZS_test")
+
+write.csv(zs_data1,"TPM_independent_ZS/TPM_independent_ZS.csv")
+
+###### 3-5 #######
+sample_3_5 <- rownames(zs_data2)[zs_data2$Bethesda%in%c("Ⅲ","Ⅳ","Ⅴ")]
+zs_data2_35 <- zs_data1[sample_3_5,]
+
+braf_result_function(data1 = zs_data2_35,filename1 = "TPM_independent_ZS/TPM_independent_ZS_test_3_5")
+
+write.csv(zs_data2_35,"TPM_independent_ZS/TPM_independent_ZS_3_5.csv")
+
+
+###### 34 #######
+sample_3_4 <- rownames(zs_data2)[zs_data2$Bethesda%in%c("Ⅲ","Ⅳ")]
+zs_data2_34 <- zs_data1[sample_3_4,]
+
+braf_result_function(data1 = zs_data2_34,filename1 = "TPM_independent_ZS/TPM_independent_ZS_test_3_4")
+
+write.csv(zs_data2_34,"TPM_independent_ZS/TPM_independent_ZS_3_4.csv")
+
+
+
+
+
+
+
